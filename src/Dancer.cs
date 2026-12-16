@@ -629,7 +629,7 @@ namespace MusicClaude
             float sw = (13 - 6 * air) * u, sh = 1.6f * u;
             using (var b = new SolidBrush(Color.FromArgb((int)(70 * (1 - .6f * air)), 0, 0, 0)))
                 g.FillEllipse(b, fx + pose.X * u - sw / 2, fy - sh / 2, sw, sh);
-            if (floorGlow > .03f && mood == Mood.Dance && Effects)
+            if (floorGlow > .03f && mood == Mood.Dance && Effects && u >= 1)
             {
                 float gw = 18 * u, gh = 3 * u;
                 using (var b = new SolidBrush(Color.FromArgb((int)(90 * floorGlow), 255, 200, 120)))
@@ -642,6 +642,7 @@ namespace MusicClaude
                 if (a < 0) continue;
                 float q = (float)(a / .7);
                 float w = r.Max * 2 * q * u, h = w * .28f;
+                if (w < 4 || h < 2) continue; // GDI+ on Windows throws on degenerate ellipses
                 using (var pen = new Pen(Color.FromArgb((int)(r.C.A * (1 - q)), r.C), Math.Max(1, u * .6f)))
                     g.DrawEllipse(pen, ox + r.X * u - w / 2, fy - h / 2, w, h);
             }

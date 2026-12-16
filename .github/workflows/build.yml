@@ -51,6 +51,18 @@ jobs:
           if ($p.HasExited) { throw "exited early with code $($p.ExitCode)" }
           Stop-Process $p
 
+          # print the corner where Clawd lives as base64, so the screenshots can be checked from the log alone
+          foreach ($n in 'no-audio','groove1','drop1','drop3') {
+            $src = [System.Drawing.Image]::FromFile((Resolve-Path "shots\$n.png"))
+            $crop = New-Object System.Drawing.Bitmap 360, 300
+            $g = [System.Drawing.Graphics]::FromImage($crop)
+            $g.DrawImage($src, (New-Object System.Drawing.Rectangle 0, 0, 360, 300), (New-Object System.Drawing.Rectangle ($src.Width - 360), ($src.Height - 300), 360, 300), [System.Drawing.GraphicsUnit]::Pixel)
+            $ms = New-Object System.IO.MemoryStream
+            $crop.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+            Write-Host "SHOT $n $([Convert]::ToBase64String($ms.ToArray()))"
+            $g.Dispose(); $crop.Dispose(); $src.Dispose()
+          }
+
           $log = Join-Path $env:APPDATA 'MusicClaude\error.log'
           if (Test-Path $log) { Get-Content $log; throw 'the app logged errors' }
 

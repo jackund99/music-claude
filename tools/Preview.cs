@@ -24,7 +24,8 @@ static class Preview
         Directory.CreateDirectory(outDir);
 
         const int sr = 44100;
-        const double lead = 3, tail = 6;
+        double lead = args.Length > 7 ? double.Parse(args[7], CultureInfo.InvariantCulture) : 3;
+        const double tail = 6;
         var synth = new SynthTrack(sr, bpm, hard);
         double total = lead + synth.Seconds + tail;
         int totalSamples = (int)(total * sr);

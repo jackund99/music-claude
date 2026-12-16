@@ -38,7 +38,11 @@ Er bleibt dabei immer über allen Fenstern, klaut aber nie den Fokus.
 - **Spotlight:** ab und zu ein Scheinwerfer, während er groovt
 - **BPM-Anzeige:** sobald er das Tempo sicher hat
 - **Bass-Wellen** bei harten Kicks, **Musiknoten** im Takt
-- Musik aus: **"?"**, dann wartet er, nach 30 s schläft er ein (Zzz). Musik an: **"!"** und weiter geht's
+- **Laptop-Arbeit (ab v2):** Ohne Musik holt Clawd seinen Laptop raus und codet (`</>` `{}` steigen auf).
+  Geht die Musik an: **"FEIERABEND!"**, Laptop über den Kopf und weg damit, Crash mit Funken und Rauch, dann wird getanzt.
+  Kommt zu lange keine Musik, hämmert er wütend auf die Tasten, **"ARGH!"**, und der Laptop fliegt trotzdem.
+  Ein Klick auf Clawd beim Tippen: Laptop fliegt sofort.
+- Musik aus: **"?"**, nach ein paar Sekunden zurück an den Laptop, irgendwann schläft er ein (Zzz)
 - **Anklicken:** spontaner Trick (Salto oder Pirouette)
 
 ## Bedienung

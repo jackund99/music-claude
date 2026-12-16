@@ -37,8 +37,9 @@ namespace MusicClaude
 
         sealed class Particle
         {
-            public int Kind; // 0 note, 1 confetti, 2 spark, 3 z, 4 flame, 5 heart
+            public int Kind; // 0 note, 1 confetti, 2 spark, 3 z, 4 flame, 5 heart, 6 code text, 7 smoke
             public float X, Y, Vx, Vy, Rot, Vr, Life, Age, Size;
+            public string T;
             public Color C;
         }
 
@@ -95,7 +96,198 @@ namespace MusicClaude
 
         public Pose CurrentPose { get { return pose; } }
         public bool IsSleeping { get { return mood == Mood.Sleep; } }
-        public bool IsBusy { get { return mood == Mood.Dance || parts.Count > 0 || rings.Count > 0 || bubble != null; } }
+        public bool IsBusy { get { return mood == Mood.Dance || parts.Count > 0 || rings.Count > 0 || bubble != null || lap != Lap.None || flying != null; } }
+        public bool IsWorking { get { return lap == Lap.Typing; } }
+
+        // ================= the laptop =================
+        // No music: Clawd gets his laptop out and codes. Music starts (or he has had enough): he throws it away.
+
+        enum Lap { None, Typing, Throwing }
+        sealed class FlyingLaptop { public float X, Y, Vx, Vy, Rot, Vr; public bool Landed; public double LandedAt; }
+
+        static readonly Color LidColor = Color.FromArgb(196, 201, 212), LidDark = Color.FromArgb(120, 126, 140), BaseColor = Color.FromArgb(78, 82, 94);
+        static readonly string[] CodeBits = { "</>", "{}", ";", "01", "/>", "{ }" };
+
+        Lap lap = Lap.None;
+        double lapStart, typeUntil, nextCode, lapThrownAt = -100;
+        bool lapThisIdle, throwForMusic;
+        int throwDir = 1;
+        float lapLift;                 // 0 = held at the belly, 1 = over his head
+        FlyingLaptop flying;
+
+        void StartTyping(double now)
+        {
+            lap = Lap.Typing; lapStart = now; lapThisIdle = true;
+            typeUntil = now + 25 + rnd.NextDouble() * 20;
+            nextCode = now + 1;
+            Blend(now);
+        }
+
+        void ThrowLaptop(double now, bool forMusic)
+        {
+            if (lap != Lap.Typing) return;
+            lap = Lap.Throwing; lapStart = now; throwForMusic = forMusic;
+            throwDir = rnd.Next(2) == 0 ? -1 : 1;
+            Say(forMusic ? "FEIERABEND!" : "ARGH!", now, 1.4, forMusic ? Color.FromArgb(120, 220, 255) : HardRed, !forMusic);
+            Blend(now);
+        }
+
+        /// <summary>Typing away, a little lean, eyes on the screen. The last seconds: mashing the keys, getting angry.</summary>
+        Pose TypingPose(double now)
+        {
+            var p = Pose.Rest;
+            double left = typeUntil - now;
+            bool angry = left < 3 && !ms.Playing;
+            bool thinking = !angry && Math.Sin((now - lapStart) * .9) > .75;
+            float k = (float)Math.Sin(now * (angry ? 40 : 22));
+            p.BodyY = .35f;
+            if (!thinking)
+            {
+                p.ArmL = -.35f + .25f * Math.Max(0, k);
+                p.ArmR = -.35f + .25f * Math.Max(0, -k);
+            }
+            else { p.ArmL = p.ArmR = -.2f; p.EyeDX = .5f; }
+            if (angry)
+            {
+                p.Eyes = Eyes.Hard;
+                p.X = (float)(rnd.NextDouble() - .5) * .5f;
+                p.BodyY = .5f;
+            }
+            else if (now < blinkUntil) p.Eyes = Eyes.Closed;
+            return p;
+        }
+
+        /// <summary>Wind up (laptop over the head), let go, follow through.</summary>
+        Pose ThrowPose(double now, Pose under)
+        {
+            double t = now - lapStart;
+            var p = Pose.Rest;
+            if (t < .45)
+            {
+                float q = Smooth((float)(t / .45));
+                lapLift = q;
+                p.ArmL = p.ArmR = -.3f + 1.4f * q;
+                p.BodyY = .6f * q;
+                p.X = -throwDir * .8f * q;
+                p.Rot = -throwDir * 8 * q;
+                p.Eyes = Eyes.Hard;
+            }
+            else
+            {
+                if (flying == null && lap == Lap.Throwing)
+                {
+                    // let go: it flies off in an arc, spinning
+                    flying = new FlyingLaptop
+                    {
+                        X = CenterX + pose.X, Y = FloorY - 13 + pose.Y,
+                        Vx = throwDir * 15, Vy = -17, Rot = 0, Vr = throwDir * 720,
+                    };
+                    lapThrownAt = now;
+                }
+                float q = (float)((t - .45) / .5);
+                if (q > 1) q = 1;
+                p.ArmL = p.ArmR = 1.1f - .9f * q;
+                p.Rot = throwDir * 16 * (1 - q);
+                p.X = throwDir * .8f * (1 - q);
+                p.BodyY = .4f * (1 - q);
+                p.Eyes = throwForMusic ? Eyes.Happy : Eyes.Hard;
+            }
+            return p;
+        }
+
+        void UpdateLaptop(double now, double dt)
+        {
+            if (lap == Lap.Typing)
+            {
+                if (now > nextCode && Effects && Math.Sin((now - lapStart) * .9) <= .75)
+                {
+                    nextCode = now + .6 + rnd.NextDouble() * .8;
+                    var c = NewP(6, CenterX + pose.X + (float)(rnd.NextDouble() - .5) * 6, FloorY - 6);
+                    c.T = CodeBits[rnd.Next(CodeBits.Length)];
+                    c.Vx = (float)(rnd.NextDouble() - .5) * 2; c.Vy = -4 - (float)rnd.NextDouble() * 2;
+                    c.Life = 1.6f; c.C = rnd.Next(3) == 0 ? Color.FromArgb(222, 136, 109) : Color.FromArgb(150, 230, 170);
+                }
+                if (now > typeUntil && !ms.Playing) ThrowLaptop(now, false);
+            }
+            if (lap == Lap.Throwing && now - lapStart > .95) { lap = Lap.None; lapLift = 0; Blend(now); }
+
+            var f = flying;
+            if (f == null) return;
+            float fdt = (float)dt;
+            if (!f.Landed)
+            {
+                f.Vy += 50 * fdt;
+                f.X += f.Vx * fdt; f.Y += f.Vy * fdt; f.Rot += f.Vr * fdt;
+                if (f.X < -6 || f.X > CanvasW + 6) { flying = null; return; }
+                if (f.Y >= FloorY - .6f)
+                {
+                    // crash
+                    f.Landed = true; f.LandedAt = now; f.Y = FloorY - .6f; f.Rot = 0;
+                    shake = Math.Max(shake, .5f);
+                    if (Effects)
+                    {
+                        Sparks(f.X, FloorY - 2, 12, now);
+                        for (int i = 0; i < 8; i++)
+                        {
+                            var d = NewP(2, f.X + (float)(rnd.NextDouble() - .5) * 6, FloorY - 1.5f);
+                            d.Vx = (float)(rnd.NextDouble() - .5) * 18; d.Vy = -6 - (float)rnd.NextDouble() * 10;
+                            d.Life = .9f; d.C = rnd.Next(2) == 0 ? LidColor : BaseColor;
+                        }
+                        for (int i = 0; i < 6; i++)
+                        {
+                            var sm = NewP(7, f.X + (float)(rnd.NextDouble() - .5) * 5, FloorY - 2);
+                            sm.Vx = (float)(rnd.NextDouble() - .5) * 2; sm.Vy = -2.5f - (float)rnd.NextDouble() * 2;
+                            sm.Life = 1.6f + (float)rnd.NextDouble(); sm.Size = 1.2f + (float)rnd.NextDouble();
+                        }
+                    }
+                    rings.Add(new Ring { X = f.X, Y = FloorY, Start = now, C = Color.FromArgb(140, 255, 255, 255), Max = 9 });
+                }
+            }
+            else if (now - f.LandedAt > 3) flying = null;
+        }
+
+        /// <summary>Laptop seen from behind: silver lid with a little orange sticker, dark base. (x, y) = bottom middle of the base.</summary>
+        static void DrawLaptop(Graphics g, float x, float y, float u, float rot, int alpha, bool glow, bool broken)
+        {
+            var st = g.Save();
+            g.SmoothingMode = SmoothingMode.None;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.TranslateTransform(x, y);
+            if (rot != 0) { g.TranslateTransform(0, -1.6f * u); g.RotateTransform(rot); g.TranslateTransform(0, 1.6f * u); }
+            using (var lid = new SolidBrush(Color.FromArgb(alpha, LidColor)))
+            using (var dark = new SolidBrush(Color.FromArgb(alpha, LidDark)))
+            using (var bas = new SolidBrush(Color.FromArgb(alpha, BaseColor)))
+            using (var sticker = new SolidBrush(Color.FromArgb(alpha, Sprite.Body)))
+            {
+                if (!broken)
+                {
+                    if (glow)
+                        using (var gl = new SolidBrush(Color.FromArgb(alpha * 110 / 255, 170, 220, 255)))
+                            g.FillRectangle(gl, -4.4f * u, -3.4f * u, 8.8f * u, .5f * u);
+                    g.FillRectangle(dark, -4.2f * u, -3.2f * u, 8.4f * u, 2.6f * u);
+                    g.FillRectangle(lid, -3.9f * u, -2.9f * u, 7.8f * u, 2.1f * u);
+                    g.FillRectangle(sticker, -.5f * u, -2.2f * u, 1 * u, .8f * u);
+                    g.FillRectangle(bas, -4.8f * u, -.8f * u, 9.6f * u, .8f * u);
+                }
+                else
+                {
+                    // lid snapped off and lying crooked next to the base, with a crack
+                    g.FillRectangle(bas, -4.8f * u, -.7f * u, 9.6f * u, .7f * u);
+                    var s2 = g.Save();
+                    g.TranslateTransform(2.5f * u, -.9f * u);
+                    g.RotateTransform(-14);
+                    g.FillRectangle(dark, -4.2f * u, -.6f * u, 8.4f * u, .9f * u);
+                    g.FillRectangle(lid, -3.9f * u, -.45f * u, 7.8f * u, .6f * u);
+                    g.Restore(s2);
+                    using (var crack = new SolidBrush(Color.FromArgb(alpha, 30, 30, 30)))
+                    {
+                        g.FillRectangle(crack, -1 * u, -.7f * u, .4f * u, .7f * u);
+                        g.FillRectangle(crack, 1.5f * u, -.7f * u, .4f * u, .4f * u);
+                    }
+                }
+            }
+            g.Restore(st);
+        }
 
         public Dancer()
         {
@@ -107,7 +299,9 @@ namespace MusicClaude
         /// <summary>Clicked: a trick, a wake-up, or a little hello.</summary>
         public void Poke(double now)
         {
-            if (mood == Mood.Sleep) { SetMood(Mood.Idle, now); Say("!", now, 1.2, Color.FromArgb(255, 220, 80), true); return; }
+            if (mood == Mood.Sleep) { SetMood(Mood.Idle, now); lapThisIdle = false; Say("!", now, 1.2, Color.FromArgb(255, 220, 80), true); return; }
+            if (lap == Lap.Typing) { typeUntil = now; ThrowLaptop(now, false); return; }
+            if (lap == Lap.Throwing) return;
             trickStart = now;
             trickKind = rnd.Next(2);
             string[] words = { "WOOO!", "YEAH!", "LET'S GO!", "HI!", "\u266A\u266A\u266A" };
@@ -130,6 +324,13 @@ namespace MusicClaude
             if (mood == Mood.Dance) p = DancePose(now, dt);
             else if (mood == Mood.Sleep) p = SleepPose(now);
             else p = IdlePose(now);
+
+            // the laptop story: start coding when it's quiet, throw it away when the music starts
+            if (mood == Mood.Idle && lap == Lap.None && !lapThisIdle && now - moodStart > 4 && now - lapThrownAt > 8) StartTyping(now);
+            if (lap == Lap.Typing && now > nextBlink) { blinkUntil = now + .13; nextBlink = now + 2.5 + rnd.NextDouble() * 3; }
+            if (lap == Lap.Typing) p = TypingPose(now);
+            else if (lap == Lap.Throwing) p = ThrowPose(now, p);
+            UpdateLaptop(now, dt);
 
             // a click trick plays on top of everything
             double tt = now - trickStart;
@@ -187,13 +388,15 @@ namespace MusicClaude
                 SetMood(Mood.Dance, now);
                 phrase = long.MinValue;
                 bpmShown = false;
-                Say(slept ? "!" : "\u266A", now, 1.2, Color.FromArgb(255, 220, 80), true);
+                if (lap == Lap.Typing) ThrowLaptop(now, true);
+                else Say(slept ? "!" : "\u266A", now, 1.2, Color.FromArgb(255, 220, 80), true);
                 Notes(4, now);
                 nextSpotlight = now + 40 + rnd.NextDouble() * 40;
             }
             else if (!playing && wasPlaying)
             {
                 SetMood(Mood.Idle, now);
+                lapThisIdle = false;
                 Say("?", now, 1.6, Color.White, true);
                 shades = false; hotSince = -1; crazyUntil = 0; discoUntil = 0; spotlightUntil = 0;
             }
@@ -278,7 +481,7 @@ namespace MusicClaude
                 Say("...!", now, 1.5, Color.FromArgb(255, 230, 120), false);
             }
 
-            if (mood == Mood.Idle && now - moodStart > 30) SetMood(Mood.Sleep, now);
+            if (mood == Mood.Idle && lap == Lap.None && now - moodStart > 30 && now - lapThrownAt > 10) SetMood(Mood.Sleep, now);
         }
 
         long CurrentPhrase(double now)
@@ -728,7 +931,7 @@ namespace MusicClaude
                 if (p.Age >= p.Life || p.Y > CanvasH + 2 || p.X < -2 || p.X > CanvasW + 2) { parts.RemoveAt(i); continue; }
                 if (p.Kind == 1) { p.Vy += 30 * fdt; p.Vx *= (float)Math.Exp(-fdt * 1.5); p.Vy *= (float)Math.Exp(-fdt * 1.2); }
                 else if (p.Kind == 2) p.Vy += 20 * fdt;
-                else if (p.Kind == 0 || p.Kind == 3) p.Vx *= (float)Math.Exp(-fdt * 1.2);
+                else if (p.Kind == 0 || p.Kind == 3 || p.Kind == 6 || p.Kind == 7) p.Vx *= (float)Math.Exp(-fdt * 1.2);
                 p.X += p.Vx * fdt; p.Y += p.Vy * fdt; p.Rot += p.Vr * fdt;
             }
             rings.RemoveAll(r => now - r.Start > .7);
@@ -791,6 +994,20 @@ namespace MusicClaude
 
             Sprite.DrawClawd(g, u, fx, fy, pose);
 
+            // the laptop: held in front of him, lifted over his head, or flying / smashed
+            if (lap == Lap.Typing || (lap == Lap.Throwing && flying == null))
+            {
+                float by = Math.Max(-.5f, Math.Min(1.4f, pose.BodyY));
+                float lx = fx + pose.X * u, ly = fy + (pose.Y - 1.8f + by - 11 * lapLift) * u;
+                DrawLaptop(g, lx, ly, u, -throwDir * 20 * lapLift * (lap == Lap.Throwing ? 1 : 0), 255,
+                    lap == Lap.Typing && Math.Sin(now * 7) > -.6, false);
+            }
+            if (flying != null)
+            {
+                int a = flying.Landed ? (int)(255 * Math.Max(0, Math.Min(1, (3 - (now - flying.LandedAt)) / .8))) : 255;
+                if (a > 0) DrawLaptop(g, ox + flying.X * u, oy + (flying.Y + .6f) * u, u, flying.Rot, a, false, flying.Landed);
+            }
+
             g.SmoothingMode = SmoothingMode.None;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             foreach (var p in parts) DrawParticle(g, p, ox, oy, u);
@@ -826,6 +1043,15 @@ namespace MusicClaude
                 {
                     float s = u * (.35f + .35f * life);
                     PixelFont.DrawOutlined(g, "Z", x, y, s, Color.FromArgb(alpha, 255, 255, 255), Color.FromArgb(alpha / 2, 0, 0, 0));
+                    break;
+                }
+                case 6:
+                    PixelFont.DrawOutlined(g, p.T ?? "", x, y, u * .35f, Color.FromArgb(alpha, p.C), Color.FromArgb(alpha / 2, 0, 0, 0));
+                    break;
+                case 7:
+                {
+                    float s = u * p.Size * (1 + life);
+                    using (var b = new SolidBrush(Color.FromArgb(alpha * 90 / 255, 90, 90, 95))) g.FillRectangle(b, x - s / 2, y - s / 2, s, s);
                     break;
                 }
                 case 4:

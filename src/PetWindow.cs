@@ -179,7 +179,7 @@ namespace MusicClaude
         {
             if (audio.Demo) return "Demo-Modus";
             if (audio.Error != null) return "Kein Ton: " + audio.Error;
-            if (!st.Playing) return dancer.IsSleeping ? "schläft" : "wartet auf Musik";
+            if (!st.Playing) return dancer.IsSleeping ? "schläft" : dancer.IsWorking ? "arbeitet am Laptop" : "wartet auf Musik";
             if (st.Period > 0 && st.Confidence > .2) return Math.Round(st.Bpm) + " BPM, " + dancer.Status;
             return "hört zu \u266A";
         }

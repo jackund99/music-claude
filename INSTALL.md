@@ -47,7 +47,7 @@ Rechtsklick auf Clawd → **Mit Windows starten** anhaken. Fertig.
 | Was | Wie |
 |---|---|
 | Clawd verschieben | mit gedrückter linker Maustaste ziehen |
-| Trick (Salto/Pirouette) | einmal auf Clawd klicken |
+| Trick (Salto/Pirouette) | einmal auf Clawd klicken (tippt er gerade am Laptop: Laptop fliegt weg) |
 | Menü | Rechtsklick auf Clawd **oder** aufs Clawd-Symbol unten rechts in der Taskleiste (evtl. hinter dem `^` Pfeil) |
 | Verstecken / zeigen | Linksklick aufs Clawd-Symbol in der Taskleiste |
 | Größe | Menü → Größe → Klein / Mittel / Groß / XXL |

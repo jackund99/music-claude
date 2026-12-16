@@ -34,6 +34,7 @@ namespace MusicClaude
         bool mouseDown, dragging;
         Point downPt; int downWinX, downWinY;
         double lastTopmost, lastTrayText;
+        bool passThrough;   // current WS_EX_TRANSPARENT state
 
         public PetWindow()
         {
@@ -142,6 +143,8 @@ namespace MusicClaude
             var st = analyzer.Snapshot();
             dancer.Update(now, st);
             if (!hidden) Render();
+
+            UpdateHitTest();
 
             int want = dancer.IsBusy || mouseDown ? 16 : dancer.IsSleeping ? 66 : 33;
             if (timer.Interval != want) timer.Interval = want;
@@ -259,6 +262,14 @@ namespace MusicClaude
 
         void ShowMenu(Point p)
         {
+            // NotifyIcon's own way of opening its menu brings it to the foreground first, so the menu
+            // closes again when you click somewhere else (a no-activate window can't do that itself).
+            try
+            {
+                var m = typeof(NotifyIcon).GetMethod("ShowContextMenu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (m != null && tray != null) { m.Invoke(tray, null); return; }
+            }
+            catch { }
             menu.Show(p);
         }
 
@@ -326,8 +337,29 @@ namespace MusicClaude
 
         void ApplyClickThrough()
         {
+            SetPassThrough(S.ClickThrough);
+        }
+
+        /// <summary>
+        /// Only Clawd himself catches the mouse. Disco beams, confetti and bubbles let clicks through
+        /// to the windows behind them, so he never gets in the way.
+        /// </summary>
+        void UpdateHitTest()
+        {
+            if (S.ClickThrough || hidden) { SetPassThrough(true); return; }
+            if (mouseDown || dragging) { SetPassThrough(false); return; }
+            var pose = dancer.CurrentPose;
+            float fx = winX + (Dancer.CenterX + pose.X) * unit, fy = winY + (Dancer.FloorY + pose.Y) * unit;
+            var body = RectangleF.FromLTRB(fx - 9 * unit, fy - 13 * unit, fx + 9 * unit, fy + 1.5f * unit);
+            SetPassThrough(!body.Contains(Cursor.Position));
+        }
+
+        void SetPassThrough(bool on)
+        {
+            if (!IsHandleCreated || on == passThrough) return;
+            passThrough = on;
             int ex = Native.GetWindowLong(Handle, Native.GWL_EXSTYLE);
-            ex = S.ClickThrough ? ex | Native.WS_EX_TRANSPARENT : ex & ~Native.WS_EX_TRANSPARENT;
+            ex = on ? ex | Native.WS_EX_TRANSPARENT : ex & ~Native.WS_EX_TRANSPARENT;
             Native.SetWindowLong(Handle, Native.GWL_EXSTYLE, ex);
         }
 

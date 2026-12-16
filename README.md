@@ -53,10 +53,8 @@ Er bleibt dabei immer über allen Fenstern, klaut aber nie den Fokus.
 
 ## Download & Start
 
-1. Unter [Actions](../../actions) den neuesten grünen Build öffnen und das Artefakt **MusicClaude** laden
-   (oder, sobald es Releases gibt, unter [Releases](../../releases)).
-2. `MusicClaude.exe` starten. Windows SmartScreen meckert evtl., weil die Datei nicht signiert ist:
-   "Weitere Informationen" → "Trotzdem ausführen".
+**[MusicClaude.exe herunterladen](https://github.com/jackund99/music-claude/releases/latest)** und starten.
+Die ausführliche Schritt-für-Schritt-Anleitung (inkl. SmartScreen, Autostart, Deinstallieren) steht in **[INSTALL.md](INSTALL.md)**.
 
 ## Wie das funktioniert
 

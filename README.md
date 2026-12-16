@@ -26,9 +26,12 @@ Er bleibt dabei immer über allen Fenstern, klaut aber nie den Fokus.
 | groovt | Side-Steps, Arme abwechselnd hoch, Shuffle |
 | geht ab | Hüpfen, Headbangen, Raise the Roof, Twist |
 | ESKALIERT | Pirouetten, Backflips, Helikopter-Arme, Hampelmann |
+| **HARD MODE** (ab v2) | bei Hardtek, Hardstyle, Hard Techno: Jumpstyle-Sprünge, Kick-Shuffle, Fist-Pumps, er **hüpft die Taskleiste entlang** |
 
 **Live-Events:**
 
+- **HARD MODE!** Schnelles Tempo (ab ca. 140 BPM), auf jedem Schlag eine harte Kick, laut: Clawd tanzt in vollem Tempo,
+  springt über den Bildschirm, wackelt bei jeder Kick, kriegt wütende `> <` Augen und rote Rave-Lichter
 - **DROP!** Wenn der Bass nach einer ruhigen Stelle reinknallt: Backflip, Konfetti, Schockwellen, Disco-Kugel mit Lichtern
 - **Build-up:** steigende Spannung vor dem Drop, Clawd zittert, reißt die Arme hoch, große Augen
 - **ON FIRE:** bleibt die Musik lange heftig, gibt's Sonnenbrille und Flammen
@@ -46,6 +49,7 @@ Er bleibt dabei immer über allen Fenstern, klaut aber nie den Fokus.
   - Größe (Klein, Mittel, Groß, XXL)
   - Wie wild? (Entspannt, Normal, Party, Komplett eskalieren)
   - Effekte an/aus
+  - Bei harter Musik über den Bildschirm hüpfen (an/aus)
   - Klicks durchlassen (Clawd ignoriert die Maus, Menü dann übers Tray-Symbol)
   - Demo-Modus (tanzt zu einem eingebauten Track, lautlos, zum Testen)
   - Mit Windows starten
@@ -64,7 +68,8 @@ Die ausführliche Schritt-für-Schritt-Anleitung (inkl. SmartScreen, Autostart, 
   Tempo, ein Kammfilter mit Bass-Gewichtung für die Beat-Phase (damit er auf der Kick tanzt und nicht
   auf der Hi-Hat), plus Erkennung von Drops und Build-ups.
 - **Choreografie** (`src/Dancer.cs`): alle Bewegungen hängen an der Beat-Phase, der Aufprall/Tiefpunkt
-  liegt immer exakt auf dem Schlag. Über 150 BPM (Drum & Bass) tanzt er Half-Time.
+  liegt immer exakt auf dem Schlag. Über 150 BPM tanzt er Half-Time (Drum & Bass), außer die Musik ist
+  "hart" (Kick auf jedem Schlag, laut, schnell): dann Hard Mode in vollem Tempo.
 - **Clawd** (`src/Clawd.cs`): aus Rechtecken gezeichnet (Körper 12 × 7, Augen, Arme, vier Beine),
   Farbe `#DE886D`, damit sich jedes Körperteil einzeln bewegen kann.
 - **Fenster** (`src/PetWindow.cs`): Layered Window mit Per-Pixel-Alpha, Topmost, NoActivate.

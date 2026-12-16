@@ -15,7 +15,7 @@ namespace MusicClaude
         public const float CanvasW = 44, CanvasH = 40, CenterX = 22, FloorY = 36;
 
         enum Mood { Idle, Sleep, Dance }
-        enum Move { Bob, Sway, Tap, Step, Wave, Shuffle, Jump, Headbang, RaiseRoof, Twist, Spin, Backflip, Helicopter, JumpingJack }
+        enum Move { Bob, Sway, Tap, Step, Wave, Shuffle, Jump, Headbang, RaiseRoof, Twist, Spin, Backflip, Helicopter, JumpingJack, HardJump, HopAround, KickShuffle, FistPump }
 
         static readonly Move[][] Pool =
         {
@@ -23,7 +23,11 @@ namespace MusicClaude
             new[] { Move.Step, Move.Wave, Move.Shuffle, Move.Bob },
             new[] { Move.Jump, Move.Headbang, Move.RaiseRoof, Move.Twist },
             new[] { Move.Spin, Move.Backflip, Move.Helicopter, Move.JumpingJack, Move.Jump },
+            // hard mode (hardtek, hardstyle, hard techno): jumping around like crazy
+            new[] { Move.HopAround, Move.HardJump, Move.KickShuffle, Move.FistPump, Move.HopAround, Move.HardJump, Move.Backflip },
         };
+        static readonly string[] LevelNames = { "chillt", "groovt", "geht ab", "ESKALIERT", "RASTET KOMPLETT AUS" };
+        static readonly Color HardRed = Color.FromArgb(255, 60, 50);
         static readonly double[] LevelUp = { .38, .62, .86 };
         static readonly Color[] Party =
         {
@@ -68,6 +72,26 @@ namespace MusicClaude
         string bubble; double bubbleStart, bubbleDur; Color bubbleColor; bool bubbleBig;
         float discoAngle; float discoLevel, spotLevel, floorGlow;
         Pose pose = Pose.Rest;
+
+        // hard mode: Clawd hops around, left and right (sprite pixels from his home spot)
+        bool hard;
+        float travel, hopFrom, hopTo, travelTarget;
+        long nextTargetBeat;
+        float shake, raveFlash; bool raveLeft;
+
+        /// <summary>Let Clawd hop across the screen in hard mode (otherwise only inside his own window).</summary>
+        public bool ScreenHop = true;
+        /// <summary>How far Clawd may hop from home, in sprite pixels; the window sets this from the screen size.</summary>
+        public float TravelMin = -60, TravelMax = 60;
+        /// <summary>Horizontal offset of the whole window from home, in sprite pixels.</summary>
+        public float Travel { get { return ScreenHop ? travel : 0; } }
+        public bool IsHard { get { return hard && mood == Mood.Dance; } }
+
+        /// <summary>The window took over the current position as the new home (e.g. when dragged).</summary>
+        public void ResetTravel() { travel = hopFrom = hopTo = travelTarget = 0; }
+
+        float TravelLo { get { return ScreenHop ? Math.Min(0, TravelMin) : -9; } }
+        float TravelHi { get { return ScreenHop ? Math.Max(0, TravelMax) : 9; } }
 
         public Pose CurrentPose { get { return pose; } }
         public bool IsSleeping { get { return mood == Mood.Sleep; } }
@@ -120,6 +144,25 @@ namespace MusicClaude
             // smooth hand-over between moves
             double bt = now - blendStart;
             if (bt < .25) p = Pose.Lerp(blendFrom, p, Smooth((float)(bt / .25)));
+
+            // not dancing: drift back home
+            if (mood != Mood.Dance)
+            {
+                travel += (0 - travel) * (float)(1 - Math.Exp(-dt * 1.5));
+                hopFrom = hopTo = travel;
+                hard = false;
+            }
+            travel = Math.Max(TravelLo, Math.Min(TravelHi, travel));
+            if (!ScreenHop) p.X += travel;
+
+            // hard mode: every kick shakes him, and he looks like he means it
+            if (shake > .02f)
+            {
+                p.X += (float)(rnd.NextDouble() - .5) * shake * 1.4f;
+                p.Rot += (float)(rnd.NextDouble() - .5) * shake * 7;
+            }
+            shake *= (float)Math.Exp(-dt * 10);
+            if (hard && mood == Mood.Dance && (p.Eyes == Eyes.Open || p.Eyes == Eyes.Happy) && !shades) p.Eyes = Eyes.Hard;
             p.Shades = shades && mood == Mood.Dance;
             pose = p;
 
@@ -174,13 +217,18 @@ namespace MusicClaude
                     Blend(now);
                     move = Move.Backflip;
                     phrase = CurrentPhrase(now);
-                    level = 3;
+                    level = hard ? 4 : 3;
                 }
             }
             if (ms.BassHits != seenBass)
             {
                 seenBass = ms.BassHits;
-                if (playing && level >= 2 && Effects && ms.BassHits % 2 == 0) AddRing(now, Color.FromArgb(110, 255, 255, 255), 12);
+                if (playing && hard && mood == Mood.Dance)
+                {
+                    shake = 1;
+                    if (Effects) AddRing(now, Color.FromArgb(150, 255, 70, 60), 14);
+                }
+                else if (playing && level >= 2 && Effects && ms.BassHits % 2 == 0) AddRing(now, Color.FromArgb(110, 255, 255, 255), 12);
                 floorGlow = 1;
             }
             if (ms.Onsets != seenOnsets)
@@ -238,11 +286,11 @@ namespace MusicClaude
             return (long)Math.Floor(DanceBeat(now) / 8);
         }
 
-        /// <summary>Beat count Clawd dances to: very fast tempos (drum and bass) are danced in half time.</summary>
+        /// <summary>Beat count Clawd dances to: very fast tempos (drum and bass) are danced in half time, except in hard mode.</summary>
         double DanceBeat(double now)
         {
             double bp = ms.BeatPos(now);
-            return ms.Bpm > 150 ? bp / 2 : bp;
+            return ms.Bpm > (hard ? 205 : 150) ? bp / 2 : bp;  // hard music: full speed!
         }
 
         // ================= poses =================
@@ -313,6 +361,15 @@ namespace MusicClaude
             float amp = (float)(.75 + .45 * ms.Hype);
             var p = MovePose(move, b, ph, amp);
 
+            // hopping from spot to spot
+            if (hopFrom != hopTo)
+            {
+                travel = hopFrom + (hopTo - hopFrom) * Smooth(ph);
+                float arc = 4 * ph * (1 - ph);
+                p.Y = Math.Min(p.Y, -2.5f * arc);
+                p.Rot += Math.Sign(hopTo - hopFrom) * 9 * arc;
+            }
+
             // build-up: trembling, arms creeping up, eyes wide
             float build = (float)ms.Build;
             if (build > .12)
@@ -329,17 +386,55 @@ namespace MusicClaude
         void ChooseLevel(double now)
         {
             double h = ms.Hype;
+            bool wasHard = hard;
+            if (!hard && ms.Hardness > .62 && h > .55) hard = true;
+            else if (hard && (ms.Hardness < .45 || h < .4)) hard = false;
+            if (hard && !wasHard)
+            {
+                Say("HARD MODE!", now, 1.8, HardRed, true);
+                if (Effects) { Flames(26, now); AddRing(now, HardRed, 20); AddRing(now + .1, Color.FromArgb(255, 255, 255), 24); }
+            }
+            if (hard) { level = 4; Status = LevelNames[4]; return; }
+            if (level > 3) level = 3;
+
             int target = 0;
             for (int i = 0; i < LevelUp.Length; i++) if (h > LevelUp[i]) target = i + 1;
             if (now < crazyUntil) level = 3;
             else if (target > level) level = target;
             else if (target < level && h < LevelUp[level - 1] - .06) level = target;
-            Status = new[] { "chillt", "groovt", "geht ab", "ESKALIERT" }[level];
+            Status = LevelNames[level];
         }
 
         void OnBeat(long b, double now)
         {
             floorGlow = Math.Max(floorGlow, .6f);
+
+            // where does this beat's hop go?
+            hopFrom = travel; hopTo = travel;
+            if (hard && (move == Move.HopAround || move == Move.HardJump))
+            {
+                float lo = TravelLo, hi = TravelHi;
+                if (b >= nextTargetBeat || Math.Abs(travelTarget - travel) < 1)
+                {
+                    // a new spot, preferably a good bit away from here
+                    for (int i = 0; i < 4; i++)
+                    {
+                        travelTarget = lo + (float)rnd.NextDouble() * (hi - lo);
+                        if (Math.Abs(travelTarget - travel) > (hi - lo) * .25f) break;
+                    }
+                    nextTargetBeat = b + 4 + rnd.Next(5);
+                }
+                float maxStep = move == Move.HopAround ? 6 : 3;
+                hopTo = travel + Math.Max(-maxStep, Math.Min(maxStep, travelTarget - travel));
+            }
+            else if (!hard && Math.Abs(travel) > .3f)
+                hopTo = travel - Math.Max(-4, Math.Min(4, travel));   // hop back home
+            if (hard)
+            {
+                raveLeft = !raveLeft; raveFlash = 1;
+                if (Effects && b % 4 == 0) Sparks(CenterX + (raveLeft ? -11 : 11), FloorY - 2, 4, now);
+            }
+
             if (!Effects) return;
             if (b % 2 == 0) Notes(1, now);
             if (level >= 3 && b % 4 == 0)
@@ -498,6 +593,51 @@ namespace MusicClaude
                     o.Eyes = Eyes.Happy;
                     break;
                 }
+                case Move.HardJump: // jumpstyle: a big jump every beat, legs kicking out
+                {
+                    o.Y = -4.5f * arc * amp;
+                    float land = p < .12f ? 1 - p / .12f : 0;
+                    o.SY = 1 - .28f * land + .1f * arc;
+                    o.SX = 1 + .22f * land;
+                    if (even) { o.LegL = 1.1f * arc; o.ArmR = 1.2f * arc; o.ArmL = -.3f; }
+                    else { o.LegR = 1.1f * arc; o.ArmL = 1.2f * arc; o.ArmR = -.3f; }
+                    o.Rot = (even ? -7 : 7) * arc;
+                    break;
+                }
+                case Move.HopAround: // hops from spot to spot (the travel itself is added by DancePose)
+                {
+                    o.Y = -3.2f * arc * amp;
+                    float land = p < .12f ? 1 - p / .12f : 0;
+                    o.SY = 1 - .25f * land + .08f * arc;
+                    o.SX = 1 + .2f * land;
+                    o.Spread = .8f * land;
+                    o.ArmL = o.ArmR = .3f + .9f * arc;
+                    o.LegL = o.LegR = .6f * arc;
+                    break;
+                }
+                case Move.KickShuffle: // hardstyle shuffle: kick out a leg every half beat
+                {
+                    float q = (p * 2) % 1; bool first = p < .5f;
+                    float k = (float)Math.Sin(Math.PI * q);
+                    if (first) { o.LegL = 1.2f * k; o.X = -.9f * k; o.ArmR = .9f * k; o.ArmL = -.3f; }
+                    else { o.LegR = 1.2f * k; o.X = .9f * k; o.ArmL = .9f * k; o.ArmR = -.3f; }
+                    o.BodyY = .7f * (1 - k);
+                    o.Y = -.8f * k;
+                    o.Rot = (first ? -5 : 5) * k;
+                    break;
+                }
+                case Move.FistPump: // fist in the air on every kick, both on every fourth
+                {
+                    bool both = (b & 3) == 3;
+                    float up = .2f + 1.1f * hit;
+                    o.ArmL = both || even ? up : -.2f;
+                    o.ArmR = both || !even ? up : -.2f;
+                    o.BodyY = 1.1f * hit;
+                    o.SY = 1 - .1f * hit;
+                    o.Y = -1.2f * arc;
+                    o.Rot = (even ? 5 : -5) * hit;
+                    break;
+                }
             }
             return o;
         }
@@ -610,6 +750,7 @@ namespace MusicClaude
             float spotTarget = now < spotlightUntil && Effects ? 1 : 0;
             spotLevel += (spotTarget - spotLevel) * (float)(1 - Math.Exp(-dt * 3));
             floorGlow *= (float)Math.Exp(-dt * 5);
+            raveFlash *= (float)Math.Exp(-dt * 6);
         }
 
         // ================= drawing =================
@@ -621,6 +762,7 @@ namespace MusicClaude
 
             if (discoLevel > .02f) DrawDisco(g, ox, oy, u);
             if (spotLevel > .02f) DrawSpotlight(g, ox, oy, u);
+            if (IsHard && Effects && raveFlash > .03f) DrawRave(g, ox, oy, u);
 
             // shadow: smaller and lighter while in the air
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -761,6 +903,24 @@ namespace MusicClaude
                 int k = (int)(discoAngle / 20) % 4;
                 g.FillRectangle(b, sx - r * .5f + k * r * .25f, sy, u * .6f, u * .6f);
             }
+        }
+
+        /// <summary>Red and white beams from the top corners, swapping sides on every beat.</summary>
+        void DrawRave(Graphics g, float ox, float oy, float u)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float fx = ox + (CenterX + pose.X) * u, fy = oy + FloorY * u;
+            for (int i = 0; i < 2; i++)
+            {
+                bool left = (i == 0) == raveLeft;
+                float sx = left ? ox + 2 * u : ox + (CanvasW - 2) * u;
+                Color c = i == 0 ? HardRed : Color.White;
+                int a = (int)((i == 0 ? 75 : 40) * raveFlash);
+                var pts = new[] { new PointF(sx - u * .5f, oy), new PointF(sx + u * .5f, oy), new PointF(fx + 7 * u, fy), new PointF(fx - 7 * u, fy) };
+                using (var b = new SolidBrush(Color.FromArgb(a, c))) g.FillPolygon(b, pts);
+            }
+            using (var b = new SolidBrush(Color.FromArgb((int)(80 * raveFlash), HardRed)))
+                g.FillEllipse(b, fx - 11 * u, fy - 1.8f * u, 22 * u, 3.6f * u);
         }
 
         void DrawSpotlight(Graphics g, float ox, float oy, float u)

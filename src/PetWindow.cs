@@ -42,6 +42,7 @@ namespace MusicClaude
             audio = new AudioCapture(analyzer, clock);
             analyzer.Sensitivity = S.Sensitivity;
             dancer.Effects = S.Effects;
+            dancer.ScreenHop = S.ScreenHop;
 
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
@@ -135,12 +136,24 @@ namespace MusicClaude
             S.Save();
         }
 
+        /// <summary>How far Clawd may hop from home in hard mode: along the screen, never off it.</summary>
+        void UpdateTravelRange()
+        {
+            float feetX = winX + Dancer.CenterX * unit;
+            var wa = Screen.FromPoint(new Point((int)feetX, winY + (int)(Dancer.FloorY * unit) - 4)).WorkingArea;
+            dancer.TravelMin = Math.Max(-70, (wa.Left - feetX) / unit + 10);
+            dancer.TravelMax = Math.Min(70, (wa.Right - feetX) / unit - 10);
+        }
+
+        int TravelPx { get { return (int)Math.Round(dancer.Travel * unit); } }
+
         // ================= frame loop =================
 
         void Tick()
         {
             double now = Now;
             var st = analyzer.Snapshot();
+            UpdateTravelRange();
             dancer.Update(now, st);
             if (!hidden) Render();
 
@@ -209,7 +222,7 @@ namespace MusicClaude
                 g.Clear(Color.Transparent);
                 dancer.Draw(g, 0, 0, unit, Now);
             }
-            var dst = new Native.POINT(winX, winY);
+            var dst = new Native.POINT(winX + TravelPx, winY);
             var size = new Native.SIZE(w, h);
             var src = new Native.POINT(0, 0);
             var blend = new Native.BLENDFUNCTION { BlendOp = Native.AC_SRC_OVER, SourceConstantAlpha = 255, AlphaFormat = Native.AC_SRC_ALPHA };
@@ -223,6 +236,7 @@ namespace MusicClaude
             if (e.Button == MouseButtons.Right) { ShowMenu(Cursor.Position); return; }
             if (e.Button != MouseButtons.Left) return;
             mouseDown = true; dragging = false;
+            if (dancer.Travel != 0) { winX += TravelPx; dancer.ResetTravel(); }   // where he is now becomes home
             downPt = Cursor.Position; downWinX = winX; downWinY = winY;
             Capture = true;
         }
@@ -303,6 +317,11 @@ namespace MusicClaude
                 S.Effects = !S.Effects; dancer.Effects = S.Effects; S.Save();
             }) { Checked = S.Effects });
 
+            menu.Items.Add(new ToolStripMenuItem("Bei harter Musik über den Bildschirm hüpfen", null, delegate
+            {
+                S.ScreenHop = !S.ScreenHop; dancer.ScreenHop = S.ScreenHop; S.Save();
+            }) { Checked = S.ScreenHop, ToolTipText = "Hardtek, Hardstyle, Hard Techno: Clawd springt die Taskleiste entlang." });
+
             menu.Items.Add(new ToolStripMenuItem("Klicks durchlassen", null, delegate
             {
                 S.ClickThrough = !S.ClickThrough; S.Save(); ApplyClickThrough();
@@ -349,7 +368,7 @@ namespace MusicClaude
             if (S.ClickThrough || hidden) { SetPassThrough(true); return; }
             if (mouseDown || dragging) { SetPassThrough(false); return; }
             var pose = dancer.CurrentPose;
-            float fx = winX + (Dancer.CenterX + pose.X) * unit, fy = winY + (Dancer.FloorY + pose.Y) * unit;
+            float fx = winX + TravelPx + (Dancer.CenterX + pose.X) * unit, fy = winY + (Dancer.FloorY + pose.Y) * unit;
             var body = RectangleF.FromLTRB(fx - 9 * unit, fy - 13 * unit, fx + 9 * unit, fy + 1.5f * unit);
             SetPassThrough(!body.Contains(Cursor.Position));
         }

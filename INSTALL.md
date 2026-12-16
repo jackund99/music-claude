@@ -7,6 +7,7 @@ Dauert etwa 2 Minuten. Du brauchst nur **Windows 10 oder 11**. Kein Setup, kein 
 ### 1. Herunterladen
 
 1. Öffne die Release-Seite: **https://github.com/jackund99/music-claude/releases/latest**
+   (dort ist immer die neueste Version; ältere wie v1.0.0 findest du unter https://github.com/jackund99/music-claude/releases)
 2. Unten bei **Assets** auf **`MusicClaude.exe`** klicken. Die Datei landet in deinem Ordner *Downloads*.
 
 > Falls der Browser fragt "Datei wird selten heruntergeladen" oder "könnte schädlich sein":
@@ -52,6 +53,7 @@ Rechtsklick auf Clawd → **Mit Windows starten** anhaken. Fertig.
 | Größe | Menü → Größe → Klein / Mittel / Groß / XXL |
 | Wie wild er tanzt | Menü → Wie wild? → Entspannt / Normal / Party / Komplett eskalieren |
 | Clawd soll die Maus ignorieren | Menü → Klicks durchlassen (Menü dann nur noch übers Taskleisten-Symbol) |
+| Herumhüpfen bei harter Musik aus/an | Menü → Bei harter Musik über den Bildschirm hüpfen |
 | Ohne Musik testen | Menü → Demo-Modus (tanzt lautlos zu einem eingebauten Track) |
 | Beenden | Menü → Beenden |
 
@@ -73,6 +75,10 @@ Rechtsklick auf Clawd → **Mit Windows starten** anhaken. Fertig.
 **Antivirus meckert**
 - Die Datei ist neu und nicht signiert, das triggert manche Virenscanner. Der komplette Quellcode liegt in diesem Repo,
   und die `.exe` wird automatisch von GitHub aus genau diesem Code gebaut.
+
+**Update auf eine neue Version**
+- Rechtsklick auf Clawd → **Beenden**, dann die neue `MusicClaude.exe` herunterladen und die alte im Ordner
+  *Dokumente\MusicClaude* damit ersetzen. Einstellungen und Autostart bleiben erhalten.
 
 **Zweimal gestartet?**
 - Geht nicht, Clawd läuft immer nur einmal. Ein zweiter Doppelklick macht nichts.

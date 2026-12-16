@@ -13,6 +13,7 @@ namespace MusicClaude
         public double Confidence;      // 0..1, how sure the tempo is
         public double Energy, Bass, High; // 0..1, relative to the recent loudest part
         public double Hype;            // 0..1, how wild the music is
+        public double Hardness;        // 0..1, hard styles: fast, loud, kick on every beat (hardtek, hardstyle, hard techno)
         public double Build;           // 0..1, build-up charge (rising highs, no bass)
         public int Onsets; public double LastOnset, OnsetStrength;
         public int BassHits; public double LastBassHit;
@@ -48,6 +49,8 @@ namespace MusicClaude
         readonly double[] odf = new double[Hist], beatStr = new double[Hist], bassHist = new double[Hist], highHist = new double[Hist];
         readonly double[] acBuf = new double[Hist], acTmp = new double[Hist];
         readonly double[] onsetTimes = new double[64];
+        readonly double[] kickTimes = new double[64];
+        int kickIdx;
         int onsetIdx;
         long hops;
         int bassLo, bassHi, midHi, highHi;
@@ -58,7 +61,7 @@ namespace MusicClaude
         double lastOnsetT = -10, lastBassHitT = -10, bassFluxMean;
         double candBpm; int candCount, misses, phaseVotes;
         double prevFluxBass, prevBN, lastPhaseErr, prevBassPow;
-        double hype, build;
+        double hype, build, hardness;
 
         public double Sensitivity
         {
@@ -217,7 +220,7 @@ namespace MusicClaude
                 {
                     st.Playing = false;
                     st.Confidence = 0;
-                    hype = 0; build = 0;
+                    hype = 0; build = 0; hardness = 0;
                 }
 
                 // ---------- onsets (peak picking one hop late) ----------
@@ -249,6 +252,7 @@ namespace MusicClaude
                 {
                     lastBassHitT = t;
                     st.BassHits++; st.LastBassHit = t;
+                    kickTimes[kickIdx++ & 63] = t;
                 }
 
                 // ---------- tempo ----------
@@ -287,7 +291,19 @@ namespace MusicClaude
 
                 prevFluxBass = fluxBass; prevBN = bN;
                 st.Energy = eFast; st.Bass = bFast; st.High = hShort;
-                st.Hype = hype; st.Build = build;
+                // ---------- hardness: fast tempo (or a fast kick), loud and dense, bass all the time ----------
+                int kicks = 0;
+                for (int i = 0; i < 64; i++) if (t - kickTimes[i] < 4) kicks++;
+                double kickBpm = kicks / 4.0 * 60;
+                double tempo = st.Confidence > .3 ? st.Bpm : 0;
+                if (tempo > 0 && tempo < 110 && Math.Abs(kickBpm / (2 * tempo) - 1) < .15) tempo *= 2; // tempo counted in half time
+                double tempoHard = Clamp01((tempo - 135) / 35);
+                if (kickBpm < .75 * tempo) tempoHard *= .3;   // fast, but no kick on every beat (drum and bass, breakbeats)
+                double rawHard = .45 * tempoHard + .25 * volF + .3 * Clamp01(bShort * 1.4);
+                if (!st.Playing || hype < .35) rawHard = 0;
+                hardness = Ema(hardness, rawHard, rawHard > hardness ? 3.0 : 5.0);
+
+                st.Hype = hype; st.Build = build; st.Hardness = hardness;
             }
         }
 

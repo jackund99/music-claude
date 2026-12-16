@@ -19,11 +19,13 @@ static class Preview
         float u = args.Length > 2 ? float.Parse(args[2], CultureInfo.InvariantCulture) : 6;
         double from = args.Length > 3 ? double.Parse(args[3], CultureInfo.InvariantCulture) : 0;
         double to = args.Length > 4 ? double.Parse(args[4], CultureInfo.InvariantCulture) : 1e9;
+        double bpm = args.Length > 5 ? double.Parse(args[5], CultureInfo.InvariantCulture) : 128;
+        bool hard = args.Length > 6 && args[6] == "hard";
         Directory.CreateDirectory(outDir);
 
         const int sr = 44100;
         const double lead = 3, tail = 6;
-        var synth = new SynthTrack(sr);
+        var synth = new SynthTrack(sr, bpm, hard);
         double total = lead + synth.Seconds + tail;
         int totalSamples = (int)(total * sr);
         var audio = new float[totalSamples];
@@ -37,7 +39,9 @@ static class Preview
 
         var an = new BeatAnalyzer();
         var dancer = new Dancer();
-        int w = (int)(Dancer.CanvasW * u), h = (int)(Dancer.CanvasH * u);
+        const float margin = 30;   // extra stage on both sides, so hopping around is visible
+        dancer.TravelMin = -margin + 2; dancer.TravelMax = margin - 2;
+        int w = (int)((Dancer.CanvasW + 2 * margin) * u), h = (int)(Dancer.CanvasH * u);
         int pos = 0, frame = 0, seen = 0;
         var block = new float[sr];
         using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb))
@@ -60,13 +64,13 @@ static class Preview
                 dancer.Update(t, st);
                 if (st.Drops != seen) { seen = st.Drops; Console.WriteLine("drop at {0:F2}s", t); }
                 if (f % (fps * 5) == 0)
-                    Console.WriteLine("{0,6:F1}s play={1} bpm={2:F1} conf={3:F2} hype={4:F2} build={5:F2} {6}",
-                        t, st.Playing ? 1 : 0, st.Bpm, st.Confidence, st.Hype, st.Build, dancer.Status);
+                    Console.WriteLine("{0,6:F1}s play={1} bpm={2:F1} conf={3:F2} hype={4:F2} hard={5:F2} {6} travel={7:F1}",
+                        t, st.Playing ? 1 : 0, st.Bpm, st.Confidence, st.Hype, st.Hardness, dancer.Status, dancer.Travel);
                 if (t < from || t >= to) continue;
                 g.CompositingMode = CompositingMode.SourceCopy;
                 g.FillRectangle(bg, 0, 0, w, h);
                 g.CompositingMode = CompositingMode.SourceOver;
-                dancer.Draw(g, 0, 0, u, t);
+                dancer.Draw(g, (margin + dancer.Travel) * u, 0, u, t);
                 bmp.Save(Path.Combine(outDir, string.Format("f{0:D5}.png", frame++)), ImageFormat.Png);
             }
         }

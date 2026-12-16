@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 
 namespace MusicClaude
 {
-    public enum Eyes { Open, Closed, Happy, Wide }
+    public enum Eyes { Open, Closed, Happy, Wide, Hard }
 
     /// <summary>Everything that changes how Clawd looks in one frame. Units are sprite pixels, y grows downwards.</summary>
     public struct Pose
@@ -110,8 +110,8 @@ namespace MusicClaude
                 else
                 {
                     float dx = Clamp(p.EyeDX, -1, 1);
-                    DrawEye(g, e, u, -4 + dx, by, p.Eyes);
-                    DrawEye(g, e, u, 3 + dx, by, p.Eyes);
+                    DrawEye(g, e, u, -4 + dx, by, p.Eyes, true);
+                    DrawEye(g, e, u, 3 + dx, by, p.Eyes, false);
                 }
             }
             g.Restore(saved);
@@ -125,10 +125,18 @@ namespace MusicClaude
             Fill(g, b, u, x, top + by, 2, bottom - top);
         }
 
-        static void DrawEye(Graphics g, Brush b, float u, float x, float by, Eyes kind)
+        static void DrawEye(Graphics g, Brush b, float u, float x, float by, Eyes kind, bool left)
         {
             switch (kind)
             {
+                case Eyes.Hard: // > <  (pointing at each other)
+                {
+                    float outer = left ? x - .3f : x + .7f, inner = left ? x + .4f : x;
+                    Fill(g, b, u, outer, -7.3f + by, .6f, .7f);
+                    Fill(g, b, u, inner, -6.6f + by, .6f, .7f);
+                    Fill(g, b, u, outer, -5.9f + by, .6f, .7f);
+                    break;
+                }
                 case Eyes.Closed:
                     Fill(g, b, u, x - .25f, -5.5f + by, 1.5f, .5f);
                     break;

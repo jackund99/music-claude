@@ -26,7 +26,10 @@ namespace MusicClaude
             new[] { 261.63, 329.63, 392.0 }, new[] { 196.0, 246.94, 293.66 },
         };
 
-        public SynthTrack(int sampleRate, double bpm = 128) { sr = sampleRate; Bpm = bpm; }
+        readonly bool hard;
+
+        /// <param name="hard">Hard style: distorted, punchy kick in every part except the breakdown (hardtek / hardstyle feel).</param>
+        public SynthTrack(int sampleRate, double bpm = 128, bool hard = false) { sr = sampleRate; Bpm = bpm; this.hard = hard; }
 
         public double Seconds { get { return Bars * 4 * 60 / Bpm; } }
 
@@ -47,16 +50,25 @@ namespace MusicClaude
 
             bool intro = bar < 8, groove = bar >= 8 && bar < 16, breakdown = bar >= 16 && bar < 20;
             bool buildUp = bar >= 20 && bar < 24, drop = bar >= 24 && bar < 40, outro = bar >= 40;
-            bool kick = groove || drop || outro;
+            bool kick = groove || drop || outro || (hard && intro);
             double s = 0;
 
             // kick: pitch-swept sine
             if (beatI != lastBeat) { kickPh = 0; lastBeat = beatI; }
             if (kick)
             {
-                double f = 48 + 120 * Math.Exp(-tb * 32);
-                kickPh += 2 * Math.PI * f / sr;
-                s += (drop ? 1.0 : .85) * Math.Sin(kickPh) * Math.Exp(-tb * 8);
+                if (hard)
+                {
+                    double f = 55 + 220 * Math.Exp(-tb * 45);
+                    kickPh += 2 * Math.PI * f / sr;
+                    s += .9 * Math.Tanh(6 * Math.Sin(kickPh)) * Math.Exp(-tb * 5.5);
+                }
+                else
+                {
+                    double f = 48 + 120 * Math.Exp(-tb * 32);
+                    kickPh += 2 * Math.PI * f / sr;
+                    s += (drop ? 1.0 : .85) * Math.Sin(kickPh) * Math.Exp(-tb * 8);
+                }
             }
 
             // sidechain pump for everything else

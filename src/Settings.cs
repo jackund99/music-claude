@@ -12,6 +12,7 @@ namespace MusicClaude
         public double Sensitivity = 1;    // 0.6 low, 1 normal, 1.6 high
         public bool Effects = true;
         public bool ClickThrough;
+        public bool ScreenHop = true;     // hard mode: hop across the screen
         public int X = int.MinValue, Y = int.MinValue;
 
         public static readonly float[] Sizes = { 3, 5, 7, 9 };
@@ -36,6 +37,7 @@ namespace MusicClaude
                 s.Sensitivity = Math.Max(.3, Math.Min(3, Dbl(d, "sensitivity", s.Sensitivity)));
                 s.Effects = Int(d, "effects", 1) != 0;
                 s.ClickThrough = Int(d, "clickthrough", 0) != 0;
+                s.ScreenHop = Int(d, "screenhop", 1) != 0;
                 s.X = Int(d, "x", int.MinValue);
                 s.Y = Int(d, "y", int.MinValue);
             }
@@ -54,6 +56,7 @@ namespace MusicClaude
                     "sensitivity=" + Sensitivity.ToString(CultureInfo.InvariantCulture),
                     "effects=" + (Effects ? 1 : 0),
                     "clickthrough=" + (ClickThrough ? 1 : 0),
+                    "screenhop=" + (ScreenHop ? 1 : 0),
                     "x=" + X,
                     "y=" + Y,
                 });
